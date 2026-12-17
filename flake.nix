@@ -51,6 +51,12 @@
       url = "github:openclaw/nix-openclaw";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # pi coding agent (community flake). Intentionally does NOT follow our
+    # nixpkgs so prebuilt binaries from pi.cachix.org remain cache-valid.
+    pi.url = "github:lukasl-dev/pi.nix";
+    # OpenAI codex CLI, auto-updated hourly upstream (nixpkgs lags releases).
+    # Does NOT follow our nixpkgs so the codex-cli cachix cache stays valid.
+    codex-cli.url = "github:sadjow/codex-cli-nix";
   };
   outputs = { self, nixpkgs, darwin, home-manager, ... }@inputs:
     let pkgs = nixpkgs.legacyPackages."aarch64-darwin";

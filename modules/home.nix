@@ -1,5 +1,31 @@
-{ config, pkgs, home-manager, inputs, ... }:
+{
+  config,
+  pkgs,
+  home-manager,
+  inputs,
+  ...
+}:
 
+let
+  system = pkgs.stdenv.hostPlatform.system;
+
+  # Parts of snowflake-connector-python's test suite are not yet compatible
+  # with Python 3.14 on Darwin. Override the Python package scope used by
+  # snowflake-cli so the failing connector tests are skipped at the source.
+  snowflakePythonPackages = pkgs.python3Packages.overrideScope (
+    _final: prev: {
+      snowflake-connector-python = prev.snowflake-connector-python.overridePythonAttrs (old: {
+        disabledTestPaths = (old.disabledTestPaths or [ ]) ++ [
+          "test/unit/aio/test_connection_async_unit.py"
+        ];
+        disabledTests = (old.disabledTests or [ ]) ++ [
+          "test_log_debug_config_file_parent_dir_permissions"
+        ];
+      });
+    }
+  );
+
+in
 {
   # Let Home Manager install and manage itself.
   #programs.home-manager.enable = true;
@@ -10,20 +36,24 @@
   # home.homeDirectory = "/Users/bradford";
   home.sessionVariables = {
     EDITOR = "nvim";
-    PNPM_HOME = "$HOME/.local/bin";
-    DOCKER_HOST =
-      "unix://${config.home.homeDirectory}/.colima/default/docker.sock";
+    PNPM_HOME = "$HOME/.local/share/pnpm";
+    DOCKER_HOST = "unix://${config.home.homeDirectory}/.colima/default/docker.sock";
     # SSL certificates for all programs
     SSL_CERT_FILE = "/etc/ssl/certs/ca-certificates.crt";
     NIX_SSL_CERT_FILE = "/etc/ssl/certs/ca-certificates.crt";
     CURL_CA_BUNDLE = "/etc/ssl/certs/ca-certificates.crt";
     GIT_SSL_CAINFO = "/etc/ssl/certs/ca-certificates.crt";
   };
-  home.sessionPath = [ "$HOME/.local/bin" ];
+  home.sessionPath = [
+    "$HOME/.local/bin"
+    "$HOME/.local/share/pnpm/bin"
+  ];
   #
   programs.bash = {
     enable = true;
-    shellAliases = { timeout = "gtimeout"; };
+    shellAliases = {
+      timeout = "gtimeout";
+    };
   };
 
   programs.direnv = {
@@ -44,7 +74,9 @@
     };
   };
 
-  programs.bat = { enable = true; };
+  programs.bat = {
+    enable = true;
+  };
 
   # Better ls
   programs.eza = {
@@ -65,6 +97,13 @@
     enableFishIntegration = true;
   };
 
+  # pi coding agent (community flake: github:lukasl-dev/pi.nix).
+  programs.pi.coding-agent = {
+    enable = true;
+    # settings.model = "...";
+    # environment.OPENAI_API_KEY = config.age.secrets.<name>.path;  # agenix
+  };
+
   # Git config
   programs.git = {
     enable = true;
@@ -74,8 +113,12 @@
         email = "bradford.toney@gmail.com";
         signingkey = "~/.ssh/id_ed25519.pub";
       };
-      alias = { st = "status"; };
-      core = { editor = "nvim"; };
+      alias = {
+        st = "status";
+      };
+      core = {
+        editor = "nvim";
+      };
       # TODO: Breaks Cargo?
       # url."ssh://git@github.com/".insteadOf = "https://github.com/";
       pull.rebase = true;
@@ -91,13 +134,15 @@
     enable = true;
     enableDefaultConfig = false;
     includes = [ "${config.home.homeDirectory}/.colima/ssh_config" ];
-    matchBlocks = {
-      "*" = { identityFile = "~/.ssh/id_ed25519"; };
+    settings = {
+      "*" = {
+        IdentityFile = "~/.ssh/id_ed25519";
+      };
 
       "studio" = {
-        hostname = "mac-studio.home";
-        user = "bradford";
-        forwardAgent = true;
+        HostName = "mac-studio.home";
+        User = "bradford";
+        ForwardAgent = true;
       };
 
     };
@@ -131,7 +176,7 @@
     pkgs.just
     pkgs.luajit
     pkgs.nodejs
-    pkgs.nixfmt-classic
+    pkgs.nixfmt
     pkgs.nix-prefetch
     pkgs.openssl
     pkgs.protobuf
@@ -167,18 +212,23 @@
     pkgs.sqlcmd
     pkgs.pyrefly
     pkgs.jujutsu
-    pkgs.codex
+    inputs.codex-cli.packages.${system}.default
     pkgs.opencode
     pkgs.postgresql_16
     pkgs.granted
     pkgs.grpcurl
     pkgs.overmind
     pkgs.python3Packages.localstack-client
-    pkgs.kcat
+    # libserdes' C++ bindings do not compile against the current avro-cpp/fmt;
+    # kcat only links the C library, so build libserdes without them.
+    (pkgs.kcat.override {
+      libserdes = pkgs.libserdes.override { avro-cpp = null; };
+    })
     pkgs.age
     inputs.agenix.packages.aarch64-darwin.default
     pkgs.sops
     pkgs.kubectl
+    pkgs.hcloud
 
     # Shell enhancements
     pkgs.starship
@@ -198,12 +248,17 @@
     # Network/HTTP
     pkgs.xh
     pkgs.doggo
+    pkgs.ngrok
 
     # Data processing
     pkgs.yq-go
     pkgs.miller
     pkgs.jless
-    pkgs.parquet-tools
+    # Upstream pins pandas<3 but nixpkgs moved to pandas 3; only the
+    # runtime-deps check fails, so relax the pin.
+    (pkgs.parquet-tools.overridePythonAttrs (old: {
+      pythonRelaxDeps = (old.pythonRelaxDeps or [ ]) ++ [ "pandas" ];
+    }))
 
     # Git/Diff
     pkgs.lazygit
@@ -225,16 +280,25 @@
     pkgs.glow
     pkgs.fastfetch
     pkgs.gnuplot
-    (pkgs.snowflake-cli.overrideAttrs (old: {
-      doCheck = false;
-      doInstallCheck = false;
-    }))
+    (
+      (pkgs.snowflake-cli.override {
+        python3Packages = snowflakePythonPackages;
+      }).overrideAttrs
+      (old: {
+        doCheck = false;
+        doInstallCheck = false;
+      })
+    )
     (pkgs.awscli2.overrideAttrs (old: {
       doCheck = false;
       doInstallCheck = false;
     }))
-    inputs.nixvim-config.packages.${pkgs.system}.default
+    inputs.nixvim-config.packages.${system}.default
   ];
 
-  imports = [ ./home-manager/fish.nix ./home-manager/tmux.nix ];
+  imports = [
+    ./home-manager/fish.nix
+    ./home-manager/tmux.nix
+    inputs.pi.homeModules.default
+  ];
 }

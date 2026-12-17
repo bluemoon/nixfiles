@@ -11,6 +11,12 @@
       fish_add_path -g $HOME/bin
       fish_add_path $HOME/.local/bin
 
+      # pnpm global bin (pnpm >= 11 uses $PNPM_HOME/bin)
+      # Force-set: stale sessions can inherit an old PNPM_HOME past the
+      # __HM_SESS_VARS_SOURCED guard in hm-session-vars.sh
+      set -gx PNPM_HOME $HOME/.local/share/pnpm
+      fish_add_path -g $HOME/.local/share/pnpm/bin
+
       # Development tools
       fish_add_path -g $HOME/.cargo/bin
       fish_add_path -g $HOME/go/bin
@@ -49,7 +55,7 @@
           return 1
         end
         set -l host (cat /etc/nix-host)
-        sudo darwin-rebuild switch --flake $HOME/.config/nixpkgs#$host
+        sudo darwin-rebuild switch --impure --flake $HOME/.config/nixpkgs#$host
       end
 
       function nixup
@@ -59,7 +65,7 @@
         end
         set -l host (cat /etc/nix-host)
         nix flake update --flake $HOME/.config/nixpkgs
-        and sudo darwin-rebuild switch --flake $HOME/.config/nixpkgs#$host
+        and sudo darwin-rebuild switch --impure --flake $HOME/.config/nixpkgs#$host
       end
 
       if type -q rbenv
