@@ -4,6 +4,7 @@ let
   hasPrimaryUser = primaryUser != null;
   primaryHome = if hasPrimaryUser then "/Users/${primaryUser}" else null;
 in {
+  imports = [ ./login-shell.nix ];
 
   # Default primary user; hosts can override.
   system.primaryUser = lib.mkDefault "bradfordtoney";
@@ -23,8 +24,6 @@ in {
     '';
   };
 
-  programs.fish.enable = true;
-  environment.shells = with pkgs; [ fish ];
   users.users = lib.optionalAttrs hasPrimaryUser {
     ${primaryUser} = {
       home = primaryHome;
@@ -32,12 +31,6 @@ in {
       uid = 501;
     };
   };
-
-  system.activationScripts.postActivation.text =
-    lib.optionalString hasPrimaryUser ''
-      # Set the default shell as fish for the user. MacOS doesn't do this like nixOS does
-      sudo chsh -s /run/current-system/sw/bin/fish ${primaryUser}
-    '';
 
   services.yabai = {
     enable = true;

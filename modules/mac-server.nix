@@ -4,6 +4,7 @@ let
   hasPrimaryUser = primaryUser != null;
   primaryHome = if hasPrimaryUser then "/Users/${primaryUser}" else null;
 in {
+  imports = [ ./login-shell.nix ];
 
   system.stateVersion = 6;
 
@@ -19,19 +20,12 @@ in {
     '';
   };
 
-  programs.fish.enable = true;
-  environment.shells = with pkgs; [ fish ];
   users.users = lib.optionalAttrs hasPrimaryUser {
     ${primaryUser} = {
       home = primaryHome;
       shell = pkgs.fish;
     };
   };
-
-  system.activationScripts.postActivation.text =
-    lib.optionalString hasPrimaryUser ''
-      sudo chsh -s /run/current-system/sw/bin/fish ${primaryUser}
-    '';
 
   # Server: never sleep
   power.sleep.display = "never";
