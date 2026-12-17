@@ -71,7 +71,6 @@
         specialArgs = { inherit self inputs; };
         modules = [
           ./modules/mac.nix
-          ./modules/macbook.nix
           inputs.agenix.darwinModules.default
           ./modules/secrets.nix
           home-manager.darwinModules.home-manager

@@ -15,7 +15,8 @@ nix build .#darwinConfigurations.bradford-mbp.system
 sudo ./result/sw/bin/darwin-rebuild switch --flake .#bradford-mbp
 ```
 
-The laptop imports `modules/macbook.nix` to use AeroSpace instead of Yabai/skhd.
+Both desktop hosts tile with AeroSpace (`modules/aerospace.nix`, imported by
+`modules/mac.nix`); it replaced Yabai/skhd.
 After activation, grant AeroSpace Accessibility access in System Settings >
 Privacy & Security > Accessibility. No SIP changes are needed.
 Ghostty must be installed separately for the terminal shortcut.
@@ -37,7 +38,6 @@ Ghostty must be installed separately for the terminal shortcut.
 AeroSpace workspaces are separate from native macOS Spaces. Floating does not
 reproduce Yabai's center-to-grid action, and fullscreen replaces zoom-parent.
 The old Emacs shortcuts and send-to-recent-workspace shortcut are not mapped.
-The Mac Studio retains its existing Yabai/skhd configuration.
 
 ## Installation (other hosts)
 

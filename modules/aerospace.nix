@@ -1,10 +1,6 @@
 { lib, ... }:
 {
-  # New MacBook: native Accessibility API tiling, with SIP left enabled.
-  services.yabai.enable = lib.mkForce false;
-  services.yabai.enableScriptingAddition = lib.mkForce false;
-  services.skhd.enable = lib.mkForce false;
-
+  # Tiling through the native Accessibility API, so SIP stays enabled.
   services.aerospace = {
     enable = true;
     settings = {
